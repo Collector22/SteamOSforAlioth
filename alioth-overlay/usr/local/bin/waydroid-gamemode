@@ -1,0 +1,104 @@
+#!/bin/bash
+# Launch Waydroid (Android full UI) as a cage kiosk window inside Gamescope.
+set -u
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+# Games run on Gamescope's Xwayland :1; force cage to use the X11 backend there.
+export DISPLAY=:1
+unset WAYLAND_DISPLAY
+unset GAMESCOPE_WAYLAND_DISPLAY
+export WLR_BACKENDS=x11
+# wlroots 0.20 has WLR_X11_OUTPUTS but no WLR_X11_OUTPUT_MODE; its X11 output
+# starts at 1024x768, so resize the cage X11 window to the full panel below.
+export WLR_X11_OUTPUTS=1
+mkdir -p /tmp/waydroid-gamemode
+echo "start $(date) user=$(id -un) DISPLAY=${DISPLAY:-} WLR_BACKENDS=${WLR_BACKENDS:-}" >> /tmp/waydroid-gamemode/launch.log
+# Kill stale user session so the session starts inside cage's display
+/usr/bin/waydroid session stop >/dev/null 2>&1 || true
+
+/usr/bin/cage -d -- /usr/bin/waydroid show-full-ui &
+cage_pid=$!
+
+# wlroots X11 output follows X11 ConfigureNotify; move/resize the cage window
+# to 0,0 2400x1080 so the virtual output matches the phone panel.
+(
+    python3 - "$cage_pid" <<'PY' >> /tmp/waydroid-gamemode/launch.log 2>&1
+import ctypes, os, re, subprocess, sys, time
+cage_pid = int(sys.argv[1])
+x11 = ctypes.CDLL("libX11.so.6")
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x11.XDefaultRootWindow.restype = ctypes.c_ulong
+x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x11.XQueryTree.argtypes = [ctypes.c_void_p, ctypes.c_ulong,
+    ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+    ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)), ctypes.POINTER(ctypes.c_uint)]
+x11.XGetGeometry.argtypes = [ctypes.c_void_p, ctypes.c_ulong,
+    ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),
+    ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_uint),
+    ctypes.POINTER(ctypes.c_uint), ctypes.POINTER(ctypes.c_uint),
+    ctypes.POINTER(ctypes.c_uint)]
+x11.XMoveResizeWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong,
+    ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+x11.XFlush.argtypes = [ctypes.c_void_p]
+x11.XFree.argtypes = [ctypes.c_void_p]
+x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+dpy = x11.XOpenDisplay(b":1")
+if not dpy:
+    print("resize: cannot open DISPLAY :1")
+    raise SystemExit(1)
+root = x11.XDefaultRootWindow(dpy)
+env = {**os.environ, "DISPLAY": ":1"}
+
+def top_windows():
+    root_ret = ctypes.c_ulong()
+    parent = ctypes.c_ulong()
+    children = ctypes.POINTER(ctypes.c_ulong)()
+    n = ctypes.c_uint()
+    if not x11.XQueryTree(dpy, root, ctypes.byref(root_ret), ctypes.byref(parent),
+                          ctypes.byref(children), ctypes.byref(n)):
+        return []
+    res = [children[i] for i in range(n.value)]
+    if children:
+        x11.XFree(children)
+    return res
+
+def is_cage(wid):
+    out = subprocess.run(["xprop", "-id", hex(wid), "-notype", "_NET_WM_PID", "_NET_WM_NAME", "WM_NAME"],
+                         env=env, capture_output=True, text=True).stdout
+    if re.search(r"=\s*%d\b" % cage_pid, out):
+        return True
+    return any(k in out for k in ("wlroots", "cage", "X11-1"))
+
+resized = set()
+while True:
+    for wid in top_windows():
+        try:
+            if not is_cage(wid):
+                continue
+        except Exception:
+            continue
+        root_ret = ctypes.c_ulong()
+        x = ctypes.c_int(); y = ctypes.c_int()
+        w = ctypes.c_uint(); h = ctypes.c_uint()
+        bw = ctypes.c_uint(); depth = ctypes.c_uint()
+        ok = x11.XGetGeometry(dpy, wid, ctypes.byref(root_ret), ctypes.byref(x),
+                              ctypes.byref(y), ctypes.byref(w), ctypes.byref(h),
+                              ctypes.byref(bw), ctypes.byref(depth))
+        if ok and (w.value, h.value, x.value, y.value) != (2400, 1080, 0, 0):
+            x11.XMoveResizeWindow(dpy, wid, 0, 0, 2400, 1080)
+            x11.XFlush(dpy)
+            if wid not in resized:
+                resized.add(wid)
+                print("resize: window %s -> 0,0 2400x1080 (was %dx%d+%d+%d)" % (hex(wid), w.value, h.value, x.value, y.value))
+    time.sleep(0.3)
+PY
+) &
+resize_pid=$!
+
+wait "$cage_pid"
+rc=$?
+kill "$resize_pid" 2>/dev/null || true
+# Always unload Android when the cage window/clients exit
+/usr/bin/waydroid session stop >/dev/null 2>&1 || true
+exit "$rc"

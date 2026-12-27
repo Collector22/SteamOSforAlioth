@@ -102,6 +102,11 @@ FEX compat tool из Steam.
   `AutoEnable=true`, но Steam UI может не показывать Bluetooth-устройства до
   перезапуска Steam (или телефона).
 - `armada-guestos.service` размаскирован, включён и активен.
+- Waydroid (Android 13, Vanilla) работает полноэкранно 2400x1080 в Steam Game
+  Mode через ярлык **Waydroid** (`/usr/local/bin/waydroid-gamemode` -> `cage`
+  на Xwayland `DISPLAY=:1` внутри Gamescope); тачскрин и звук работают, а
+  `waydroid-container.service`, `armada-waydroid-input.service` и
+  `inputplumber.service` включены.
 
 ## Известные проблемы
 
@@ -119,8 +124,8 @@ FEX compat tool из Steam.
    откладывает падение. Windows-сборка под Wine/Proton не получает пользы
    от `DOTNET_INTERNAL_ThreadSuspendInjection` (Unix-only опция). На
    2026-12-28 исправления в upstream нет; FEX-2612.1 — последний релиз.
-2. **Нефатальные failed units:** `bootc-generic-growpart`, `inputplumber`,
-   `tuned`, `zz-dbg-shell`.
+2. **Нефатальные failed units:** `bootc-generic-growpart`, `tuned`,
+   `zz-dbg-shell`.
 3. **Ошибки CS35L41:** сообщения `cs35l41 ... -110` при инициализации аудио;
    сам звук работает.
 4. **Bluetooth в Steam UI:** см. выше; это не регрессия ядра.

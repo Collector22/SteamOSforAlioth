@@ -33,13 +33,14 @@ straight into Armada's Steam Game Mode session, with FEX and Proton for x86 game
 | Wireless | Wi-Fi QCA6390 (`ath11k`) and Bluetooth (`hci0`, enabled at boot with `AutoEnable=true`) |
 | x86 games | Steam + **FEX** (`FEX-2612.1`) + **Proton**; `armada-guestos.service` mounts the FEX guest rootfs |
 | Boot / GPT | Stock Xiaomi ABL, `boot_a` slot, active slot marked successful automatically on every boot |
-| Other | UFS storage, charge guard, USB NCM / SSH for bring-up, inputplumber gamepad handling |
+| Android | **Waydroid (Android 13, Vanilla)** in Steam Game Mode via a non-Steam **Waydroid** shortcut (`/usr/local/bin/waydroid-gamemode` -> `cage` on Gamescope's Xwayland `DISPLAY=:1`, full-screen 2400x1080); touch and audio work |
+| Other | UFS storage, charge guard, USB NCM / SSH for bring-up, inputplumber gamepad handling (Volume Up -> Steam Guide, Volume Down -> Quick Access) |
 
 ### Screenshots
 
-| Steam Game Mode | KDE Plasma desktop |
-|---|---|
-| ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![KDE Plasma desktop](docs/images/desktop-plasma.jpg) |
+| Steam Game Mode | Waydroid (Android 13) | KDE Plasma desktop |
+|---|---|---|
+| ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![Waydroid Android 13](docs/images/waydroid-android.jpg) | ![KDE Plasma desktop](docs/images/desktop-plasma.jpg) |
 
 > **Desktop note:** in KDE Plasma the touchscreen currently behaves poorly, so the desktop is usable only with a mouse. A mouse is picked up immediately, and a keyboard connected to the phone works too.
 
@@ -59,7 +60,9 @@ straight into Armada's Steam Game Mode session, with FEX and Proton for x86 game
   - `etc/modprobe.d/ft8756.conf`: `options ft8756 ignore_id=1`;
   - `etc/modules-load.d/ft8756.conf`: autoload `ft8756` at boot;
   - `alioth-mark-slot-successful.service` enabled for `multi-user.target`;
-  - `etc/bluetooth/main.conf`: `AutoEnable=true`.
+  - `etc/bluetooth/main.conf`: `AutoEnable=true`;
+  - `usr/local/bin/waydroid-gamemode`: launches Waydroid (Android 13) in Steam Game Mode via `cage` on Gamescope's Xwayland `DISPLAY=:1`, resizes the cage X11 window to 0,0 2400x1080 to fill the panel, and stops the Android session on exit;
+  - Waydroid services enabled in `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`.
 - **Docs**: [English](docs/alioth-7.2.8-ft8756.md) / [Русский](docs/alioth-7.2.8-ft8756.ru.md).
 
 ### Release `v7.2.8-ft8756`
@@ -171,7 +174,7 @@ scripts/alioth-push-modules.sh
   [#5810](https://github.com/FEX-Emu/FEX/issues/5810)). Without the variables it
   exits after ~22 s. Windows builds under Proton do not benefit from the
   Unix-only `ThreadSuspendInjection` setting.
-- Non-fatal failed units: `bootc-generic-growpart`, `inputplumber`, `tuned`,
+- Non-fatal failed units: `bootc-generic-growpart`, `tuned`,
   `zz-dbg-shell`.
 - `cs35l41 ... -110` errors appear during audio bring-up; audio still works.
 - Steam UI may not list Bluetooth devices until Steam (or the phone) is
@@ -222,13 +225,14 @@ Fedora bootc) на **Xiaomi POCO F3 / Redmi K40 (`alioth`, Snapdragon 870 / SM82
 | Связь | Wi-Fi QCA6390 (`ath11k`) и Bluetooth (`hci0`, включается при загрузке через `AutoEnable=true`) |
 | x86-игры | Steam + **FEX** (`FEX-2612.1`) + **Proton**; `armada-guestos.service` монтирует FEX guest rootfs |
 | Загрузка / GPT | Штатный Xiaomi ABL, слот `boot_a`, активный слот автоматически отмечается successful при каждой загрузке |
-| Прочее | UFS, charge guard, USB NCM / SSH для отладки, обработка геймпада через inputplumber |
+| Android | **Waydroid (Android 13, Vanilla)** в Steam Game Mode через сторонний ярлык **Waydroid** (`/usr/local/bin/waydroid-gamemode` -> `cage` на Xwayland `DISPLAY=:1` внутри Gamescope, полноэкранно 2400x1080); тачскрин и звук работают |
+| Прочее | UFS, charge guard, USB NCM / SSH для отладки, обработка геймпада через inputplumber (Громкость+ -> меню Steam, Громкость- -> быстрый доступ) |
 
 ### Скриншоты
 
-| Steam Game Mode | Рабочий стол KDE Plasma |
-|---|---|
-| ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![Рабочий стол KDE Plasma](docs/images/desktop-plasma.jpg) |
+| Steam Game Mode | Waydroid (Android 13) | Рабочий стол KDE Plasma |
+|---|---|---|
+| ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![Waydroid Android 13](docs/images/waydroid-android.jpg) | ![Рабочий стол KDE Plasma](docs/images/desktop-plasma.jpg) |
 
 > **Заметка про рабочий стол:** в KDE Plasma тачскрин сейчас работает криво, поэтому рабочий стол используется только с мышкой. Мышка подхватывается сразу, клавиатура тоже работает, если подключить её к телефону.
 
@@ -248,7 +252,9 @@ Fedora bootc) на **Xiaomi POCO F3 / Redmi K40 (`alioth`, Snapdragon 870 / SM82
   - `etc/modprobe.d/ft8756.conf`: `options ft8756 ignore_id=1`;
   - `etc/modules-load.d/ft8756.conf`: автозагрузка `ft8756` при старте;
   - `alioth-mark-slot-successful.service` включён в `multi-user.target`;
-  - `etc/bluetooth/main.conf`: `AutoEnable=true`.
+  - `etc/bluetooth/main.conf`: `AutoEnable=true`;
+  - `usr/local/bin/waydroid-gamemode`: запускает Waydroid (Android 13) в Steam Game Mode через `cage` на Xwayland `DISPLAY=:1` внутри Gamescope, изменяет размер X11-окна `cage` на 0,0 2400x1080 во весь экран и останавливает сеанс Android при выходе;
+  - сервисы Waydroid включены в `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`.
 - **Документация**: [English](docs/alioth-7.2.8-ft8756.md) / [Русский](docs/alioth-7.2.8-ft8756.ru.md).
 
 ### Релиз `v7.2.8-ft8756`
@@ -362,7 +368,7 @@ scripts/alioth-push-modules.sh
   [#5810](https://github.com/FEX-Emu/FEX/issues/5810)). Без переменных выход
   примерно через 22 с. Windows-сборки под Proton не получают пользы от
   Unix-only настройки `ThreadSuspendInjection`.
-- Нефатальные failed units: `bootc-generic-growpart`, `inputplumber`, `tuned`,
+- Нефатальные failed units: `bootc-generic-growpart`, `tuned`,
   `zz-dbg-shell`.
 - Ошибки `cs35l41 ... -110` при инициализации звука; сам звук работает.
 - Steam UI может не показывать Bluetooth-устройства до перезапуска Steam (или

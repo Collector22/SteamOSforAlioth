@@ -103,6 +103,11 @@ expects the x86 guest rootfs.
   `AutoEnable=true`, but Steam UI may not list Bluetooth devices until
   Steam (or the phone) is restarted.
 - `armada-guestos.service` unmasked, enabled and active.
+- Waydroid (Android 13, Vanilla) runs full-screen 2400x1080 in Steam Game Mode
+  via the **Waydroid** shortcut (`/usr/local/bin/waydroid-gamemode` -> `cage`
+  on Gamescope's Xwayland `DISPLAY=:1`); touch and audio work, and
+  `waydroid-container.service`, `armada-waydroid-input.service` and
+  `inputplumber.service` are enabled.
 
 ## Known issues
 
@@ -120,8 +125,8 @@ expects the x86 guest rootfs.
    delays the crash. Windows builds under Wine/Proton do not benefit from
    `DOTNET_INTERNAL_ThreadSuspendInjection` (Unix-only setting). No upstream
    fix existed as of 2026-12-28; FEX-2612.1 is the latest release.
-2. **Non-fatal failed units:** `bootc-generic-growpart`, `inputplumber`,
-   `tuned`, `zz-dbg-shell`.
+2. **Non-fatal failed units:** `bootc-generic-growpart`, `tuned`,
+   `zz-dbg-shell`.
 3. **CS35L41 errors:** `cs35l41 ... -110` messages during audio bring-up;
    audio itself works.
 4. **Bluetooth in Steam UI:** see above; not a kernel regression.
