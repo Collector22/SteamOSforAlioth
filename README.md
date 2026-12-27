@@ -35,6 +35,12 @@ straight into Armada's Steam Game Mode session, with FEX and Proton for x86 game
 | Boot / GPT | Stock Xiaomi ABL, `boot_a` slot, active slot marked successful automatically on every boot |
 | Other | UFS storage, charge guard, USB NCM / SSH for bring-up, inputplumber gamepad handling |
 
+### Screenshots
+
+| Steam Game Mode | KDE Plasma desktop |
+|---|---|
+| ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![KDE Plasma desktop](docs/images/desktop-plasma.jpg) |
+
 ### Changes in this port
 
 - **FT8756 touchscreen**: `touchscreen-size-x = <1080>; touchscreen-size-y = <2400>;`
@@ -216,6 +222,12 @@ Fedora bootc) на **Xiaomi POCO F3 / Redmi K40 (`alioth`, Snapdragon 870 / SM82
 | x86-игры | Steam + **FEX** (`FEX-2612.1`) + **Proton**; `armada-guestos.service` монтирует FEX guest rootfs |
 | Загрузка / GPT | Штатный Xiaomi ABL, слот `boot_a`, активный слот автоматически отмечается successful при каждой загрузке |
 | Прочее | UFS, charge guard, USB NCM / SSH для отладки, обработка геймпада через inputplumber |
+
+### Скриншоты
+
+| Steam Game Mode | Рабочий стол KDE Plasma |
+|---|---|
+| ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![Рабочий стол KDE Plasma](docs/images/desktop-plasma.jpg) |
 
 ### Что добавлено в этом порту
 
