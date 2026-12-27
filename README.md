@@ -1,5 +1,7 @@
 <h1 align="center">SteamOS for alioth</h1>
 
+> **Fork additions (Collector22): 7.2.8 + working FT8756 touchscreen.** FT8756 DTS size, modular driver, patches 0029/0030, `ignore_id=1` autoload, slot-successful unit and Bluetooth `AutoEnable=true`. See [docs/alioth-7.2.8-ft8756.md](docs/alioth-7.2.8-ft8756.md) ([по-русски](docs/alioth-7.2.8-ft8756.ru.md)). Release assets contain the tested `boot-7.2.8-sm8250-steamos-ft8756.img`.
+
 <p align="center"><strong>Valve's ARM SteamOS, running on a Redmi K40 / POCO F3</strong></p>
 
 <p align="center">
