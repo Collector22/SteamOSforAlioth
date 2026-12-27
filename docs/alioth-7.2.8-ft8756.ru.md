@@ -1,8 +1,9 @@
-# POCO F3 (alioth): SteamOS 7.2.8 + рабочий тачскрин FT8756
+# POCO F3 (alioth): Armada OS, ядро 7.2.8 + рабочий тачскрин FT8756
 
-Дополнения к [`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth)
-(коммит `73c85e1`). Проверено на Xiaomi POCO F3 (alioth, SM8250),
-ядро `7.2.8-sm8250-steamos`.
+Armada OS (`20261109.dfed5d6`) на базе порта ядра/загрузки alioth от
+[`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth)
+(коммит `73c85e1`). Проверено на Xiaomi POCO F3 (alioth, SM8250) с ядром
+`7.2.8-sm8250-steamos`.
 
 [English version](alioth-7.2.8-ft8756.md)
 
@@ -60,14 +61,15 @@ cd SteamOSforAlioth
 # 1. Ядро + DTB + модули + initramfs
 ./build-alioth-kernel.sh
 
-# 2. Rootfs SteamOS
-scripts/fetch-steamos-rootfs.sh
-
-# 3. Подписанные блобы из СВОЕГО телефона
+# 2. Подписанные блобы из СВОЕГО телефона
 scripts/extract-alioth-firmware.sh <modem-dir> <vendor-dir> work/alioth-fw
 
-# 4. Сборка образа
-ALIOTH_FW_DIR=work/alioth-fw ./make-steamos-alioth.sh --install
+# 3. Извлеките deploy-каталог rootfs Armada 20261109 (содержит etc/os-release с ID=armada)
+#    из образа Armada (раздел 3 - btrfs); передайте этот каталог в --from-rootfs.
+
+# 4. Сборка образа с rootfs Armada + overlay для alioth
+ALIOTH_FW_DIR=work/alioth-fw ./make-steamos-alioth.sh --install \
+  --from-rootfs /path/to/armada/ostree/deploy/default/deploy/<hash>.0
 ```
 
 Предварительные требования хоста (`docker`/`podman`, `dtc`, статический
@@ -128,7 +130,7 @@ FEX compat tool из Steam.
 
 Форк наследует лицензию GPL-2.0 upstream-проекта (`LICENSE`) и все credits
 [`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth),
-ROCKNIX, SteamOS от Valve и mainline Linux. Наши патчи, overlay-файлы и
+[armada-os/armada](https://github.com/armada-os/armada), ROCKNIX и mainline Linux. Наши патчи, overlay-файлы и
 документация распространяются на тех же условиях GPL-2.0. В репозиторий не
 включены бинарники Steam, образы rootfs с пользовательскими данными,
 учётные данные или подписанные firmware-блобы конкретного телефона.

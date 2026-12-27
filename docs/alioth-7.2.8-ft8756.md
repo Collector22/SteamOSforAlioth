@@ -1,7 +1,8 @@
-# POCO F3 (alioth) SteamOS — 7.2.8 + working FT8756 touchscreen
+# POCO F3 (alioth) Armada OS — kernel 7.2.8 + working FT8756 touchscreen
 
-Fork additions on top of [`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth)
-(commit `73c85e1`). Tested on a Xiaomi POCO F3 (alioth, SM8250) running
+Armada OS (`20261109.dfed5d6`) on top of the alioth kernel/boot port from
+[`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth)
+(commit `73c85e1`). Tested on a Xiaomi POCO F3 (alioth, SM8250) with kernel
 `7.2.8-sm8250-steamos`.
 
 [Русская версия](alioth-7.2.8-ft8756.ru.md)
@@ -60,14 +61,15 @@ cd SteamOSforAlioth
 # 1. Kernel + DTB + modules + initramfs
 ./build-alioth-kernel.sh
 
-# 2. SteamOS rootfs
-scripts/fetch-steamos-rootfs.sh
-
-# 3. Signed firmware blobs from YOUR OWN phone
+# 2. Signed firmware blobs from YOUR OWN phone
 scripts/extract-alioth-firmware.sh <modem-dir> <vendor-dir> work/alioth-fw
 
-# 4. Assemble the image
-ALIOTH_FW_DIR=work/alioth-fw ./make-steamos-alioth.sh --install
+# 3. Extract the Armada 20261109 rootfs deploy directory (contains etc/os-release with ID=armada)
+#    from the Armada image (partition 3 is btrfs); pass that directory as --from-rootfs.
+
+# 4. Assemble the image with the Armada rootfs + alioth overlay
+ALIOTH_FW_DIR=work/alioth-fw ./make-steamos-alioth.sh --install \
+  --from-rootfs /path/to/armada/ostree/deploy/default/deploy/<hash>.0
 ```
 
 Follow the upstream README / `docs/alioth.md` for host prerequisites
@@ -129,7 +131,7 @@ expects the x86 guest rootfs.
 
 This fork inherits the upstream project's GPL-2.0 license (`LICENSE`) and
 all credits of [`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth),
-ROCKNIX, Valve's SteamOS and the mainline Linux kernel. Our added patches,
+[armada-os/armada](https://github.com/armada-os/armada), ROCKNIX and the mainline Linux kernel. Our added patches,
 overlay files and documentation are released under the same GPL-2.0 terms.
 No Steam binaries, rootfs images with user data, credentials, or signed
 phone-specific firmware blobs are included in this repository.
