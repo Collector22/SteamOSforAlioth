@@ -8,6 +8,7 @@
 #   - 有游戏却不提频 -> 就是它存在的全部理由
 #   - Steam 客户端被当成游戏 -> 等于常开，同上
 #   - 退出不恢复 -> 同上，而且是停服务之后还留着
+#   - 退出写死 schedutil -> powerd 的 Performance 档被打完一局悄悄降级
 #   - 碰亲和 -> 实测是负优化（36.79 vs 48.40 fps），绝不能偷偷加回来
 set -uo pipefail
 
@@ -136,6 +137,83 @@ check "unit 用 SIGTERM 停止并留了停止超时" \
 WANTS="$SP/../alioth-overlay/usr/lib/systemd/system/multi-user.target.wants/alioth-game-tune.service"
 check "overlay 里有 multi-user.target.wants 的 enable 链接" \
   "$([[ -L "$WANTS" ]] && echo ok)" "$WANTS"
+
+# 10-13. 和 armada-powerd 的分工：powerd 管档位 governor 与频率上限，脚本只叠
+#        「有游戏时 performance」，所以退出要恢复成 powerd 当前档位，不能写死。
+FAKE_STATE="$T/powerd.state"
+FAKE_CONF="$T/power-profiles.conf"
+cat >"$FAKE_CONF" <<'EOF'
+[profile.eco]
+cpu_governor=conservative
+[profile.balanced]
+cpu_governor=conservative
+[profile.performance]
+cpu_governor=performance
+EOF
+run_once_pd() {
+  ALIOTH_TUNE_CGROUP_ROOT="$T/cg" \
+  ALIOTH_TUNE_CPUFREQ="$T/sys/cpufreq" \
+  ALIOTH_TUNE_DEVFREQ="$T/sys/devfreq" \
+  ALIOTH_TUNE_POWERD_STATE="$FAKE_STATE" \
+  ALIOTH_TUNE_POWERD_CONFIG="$FAKE_CONF" \
+    "$TUNE" --once >/dev/null 2>&1
+}
+
+mkfake
+printf 'profile=performance\ngpu_level=auto\nmanual_gpu_clock=0\n' >"$FAKE_STATE"
+mkdir -p "$APP/app-steam-app3020347378-24239.scope"
+run_once_pd
+check "powerd Performance 档：游戏在跑时 CPU/GPU 仍切到 performance" \
+  "$([[ "$(govs)" == "performance " && "$(gpugov)" == performance ]] && echo ok)" \
+  "cpu=$(govs) gpu=$(gpugov)"
+rm -rf "$APP/app-steam-app3020347378-24239.scope"
+run_once_pd
+check "powerd Performance 档：游戏退出恢复 performance 而不是 schedutil" \
+  "$([[ "$(govs)" == "performance " && "$(gpugov)" == simple_ondemand ]] && echo ok)" \
+  "cpu=$(govs) gpu=$(gpugov)"
+
+mkfake
+printf 'profile=balanced\ngpu_level=auto\nmanual_gpu_clock=0\n' >"$FAKE_STATE"
+run_once_pd
+check "powerd Balanced 档：空闲恢复 conservative（跟随 powerd 配置）" \
+  "$([[ "$(govs)" == "conservative " && "$(gpugov)" == simple_ondemand ]] && echo ok)" \
+  "cpu=$(govs) gpu=$(gpugov)"
+
+mkfake
+echo userspace >"$T/sys/devfreq/governor"
+printf 'profile=performance\ngpu_level=manual\nmanual_gpu_clock=670\n' >"$FAKE_STATE"
+mkdir -p "$APP/app-steam-app3020347378-24239.scope"
+run_once_pd
+check "GPU 手动档：游戏提频时不动 GPU governor" \
+  "$([[ "$(gpugov)" == userspace && "$(govs)" == "performance " ]] && echo ok)" \
+  "cpu=$(govs) gpu=$(gpugov)"
+rm -rf "$APP/app-steam-app3020347378-24239.scope"
+run_once_pd
+check "GPU 手动档：游戏退出后 GPU governor 仍是 userspace" \
+  "$([[ "$(gpugov)" == userspace ]] && echo ok)" "gpu=$(gpugov)"
+
+mkfake
+printf 'profile=performance\ngpu_level=auto\nmanual_gpu_clock=0\n' >"$FAKE_STATE"
+mkdir -p "$APP/app-steam-app3020347378-24239.scope"
+ALIOTH_TUNE_CGROUP_ROOT="$T/cg" \
+ALIOTH_TUNE_CPUFREQ="$T/sys/cpufreq" \
+ALIOTH_TUNE_DEVFREQ="$T/sys/devfreq" \
+ALIOTH_TUNE_POWERD_STATE="$FAKE_STATE" \
+ALIOTH_TUNE_POWERD_CONFIG="$FAKE_CONF" \
+ALIOTH_TUNE_INTERVAL=1 \
+  "$TUNE" >"$T/daemon-pd.log" 2>&1 &
+daemon=$!
+sleep 2
+echo conservative >"$T/sys/cpufreq/policy7/scaling_governor"
+sleep 3
+mid="$(govs)"
+kill -TERM "$daemon" 2>/dev/null
+wait "$daemon" 2>/dev/null
+check "常驻模式：powerd 中途改写 governor 后会被重新压回 performance" \
+  "$([[ "$mid" == "performance " ]] && echo ok)" "cpu=$mid"
+check "常驻模式：SIGTERM 后恢复 powerd 当前档位（performance）" \
+  "$([[ "$(govs)" == "performance " && "$(gpugov)" == simple_ondemand ]] && echo ok)" \
+  "cpu=$(govs) gpu=$(gpugov)"
 
 echo
 if [[ $fails -eq 0 ]]; then echo "全部通过"; else echo "$fails 条失败"; fi

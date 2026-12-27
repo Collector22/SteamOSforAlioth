@@ -24,6 +24,15 @@
 #      因为四个大核上还有合成器和 Steam，把游戏挤进同一组核心，等于让它们
 #      互相抢，而四个小核在旁边闲着。所以这个脚本不碰亲和，一个字都不碰。
 #
+# 与 armada-powerd 的分工：powerd 才是 governor 和频率上下限的主人（按 Steam
+# 里选的 eco/balanced/performance 档写 scaling_governor、scaling_max_freq 和
+# GPU min/max；手动 GPU 档还会把 governor 设成 userspace）。这里只叠一层
+# 「有游戏时 performance」：游戏退出时恢复成 powerd 当前档位想要的 governor
+# （读 /var/lib/armada/powerd.state 与 /usr/share/armada/power-profiles.conf；
+# 读不到时退回 schedutil / simple_ondemand），GPU 手动档下不碰 GPU governor。
+# 游戏中途如果 powerd 因换档或唤醒重写了 governor，下一轮会再压回 performance。
+# 频率上限和温控仍完全由 powerd / thermal 决定，脚本只写 governor。
+#
 # 热：cpufreq/devfreq 的 cooling device 是 thermal 框架通过「限制 policy 的
 # 最大频率」实现的，和调速器是两回事 —— performance 只是让它一直顶在当前
 # 允许的上限，温度上来该降还是会降。所以这里不需要自己做温控。
@@ -42,6 +51,8 @@ IDLE_GPU_GOV="${ALIOTH_TUNE_IDLE_GPU_GOV:-simple_ondemand}"
 GAME_CPU_GOV="${ALIOTH_TUNE_GAME_CPU_GOV:-performance}"
 GAME_GPU_GOV="${ALIOTH_TUNE_GAME_GPU_GOV:-performance}"
 INTERVAL="${ALIOTH_TUNE_INTERVAL:-2}"
+POWERD_STATE="${ALIOTH_TUNE_POWERD_STATE:-/var/lib/armada/powerd.state}"
+POWERD_CONFIG="${ALIOTH_TUNE_POWERD_CONFIG:-/usr/share/armada/power-profiles.conf}"
 
 log() { echo "alioth-game-tune: $*" >&2; }
 
@@ -56,6 +67,55 @@ game_running() {
   [[ -n "$hit" ]]
 }
 
+read_first() { # read_first <文件> -> 第一行，读不到输出空
+  local v=""
+  if [[ -r "$1" ]]; then
+    IFS= read -r v <"$1" || v=""
+  fi
+  printf '%s' "$v"
+}
+
+powerd_profile() {
+  local p=""
+  if [[ -r "$POWERD_STATE" ]]; then
+    p="$(sed -n 's/^profile=\([A-Za-z0-9_-]*\)$/\1/p' "$POWERD_STATE" | head -n 1)"
+  fi
+  printf '%s' "${p:-balanced}"
+}
+
+powerd_gpu_manual() {
+  [[ -r "$POWERD_STATE" ]] && grep -q '^gpu_level=manual$' "$POWERD_STATE"
+}
+
+# 空闲时 CPU 该用的 governor：跟 powerd 当前性能档一致。读不到配置就退回
+# 脚本的 IDLE_CPU_GOV（老包/测试桩里没有 powerd 也能工作）。
+idle_cpu_gov() {
+  local profile gov=""
+  profile="$(powerd_profile)"
+  if [[ -r "$POWERD_CONFIG" ]]; then
+    gov="$(awk -v sec="[profile.$profile]" '
+      /^\[/ { inner = ($0 == sec); next }
+      inner && /^[[:space:]]*cpu_governor[[:space:]]*=/ {
+        sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit
+      }' "$POWERD_CONFIG")"
+  fi
+  printf '%s' "${gov:-$IDLE_CPU_GOV}"
+}
+
+idle_gpu_gov() {
+  if powerd_gpu_manual; then
+    printf '%s' "userspace"
+  else
+    printf '%s' "$IDLE_GPU_GOV"
+  fi
+}
+
+# 空串 = 不动 GPU governor：GPU 手动档时 powerd 用 userspace + min=max=<手动
+# 频率> 钉住频率，改写 governor 会把用户选的手动档破坏掉。
+game_gpu_gov() {
+  if powerd_gpu_manual; then printf ''; else printf '%s' "$GAME_GPU_GOV"; fi
+}
+
 # 写一个 governor 文件。写不进去就说出来 —— 「静默地什么都没发生」和「生效了」
 # 在帧率上是看得出区别的，但在日志里不该看不出来。
 write_gov() { # write_gov <文件> <值>
@@ -68,33 +128,53 @@ write_gov() { # write_gov <文件> <值>
   return 0
 }
 
-apply() { # apply <cpu governor> <gpu governor>
+apply() { # apply <cpu governor> <gpu governor；空串表示不动 GPU>
   local cgov="$1" ggov="$2" p n=0
   for p in "$CPUFREQ_DIR"/policy*/scaling_governor; do
     [[ -e "$p" ]] || continue
     write_gov "$p" "$cgov" && n=$((n + 1))
   done
-  if [[ -e "$DEVFREQ_DIR/governor" ]]; then
+  if [[ -n "$ggov" && -e "$DEVFREQ_DIR/governor" ]]; then
     write_gov "$DEVFREQ_DIR/governor" "$ggov" || true
   fi
-  log "cpu=$cgov（$n 个 policy） gpu=$ggov"
+  log "cpu=$cgov（$n 个 policy） gpu=${ggov:-未改动}"
+}
+
+# 常驻模式里游戏期间每轮检查一次：powerd 换档、Reload 或休眠唤醒都会重写
+# governor，state 还停在 game 时不能当没发生。
+game_applied() {
+  local p g
+  for p in "$CPUFREQ_DIR"/policy*/scaling_governor; do
+    [[ -e "$p" ]] || continue
+    [[ "$(read_first "$p")" == "$GAME_CPU_GOV" ]] || return 1
+  done
+  g="$(game_gpu_gov)"
+  if [[ -n "$g" && -e "$DEVFREQ_DIR/governor" ]]; then
+    [[ "$(read_first "$DEVFREQ_DIR/governor")" == "$g" ]] || return 1
+  fi
+  return 0
+}
+
+idle_apply() {
+  apply "$(idle_cpu_gov)" "$(idle_gpu_gov)"
 }
 
 state=unknown
 
 # 退出时一定要恢复。不恢复的后果不是「性能不对」，是小核被钉在 1.8 GHz
-# 待机耗电 —— 而且没有任何症状提示你它还开着。
+# 待机耗电 —— 而且没有任何症状提示你它还开着。恢复目标是 powerd 当前档位，
+# 不能写死 schedutil：Performance 档下那样会把用户选的档悄悄降级。
 restore_and_exit() {
   trap - TERM INT EXIT
-  [[ "$state" == game ]] && apply "$IDLE_CPU_GOV" "$IDLE_GPU_GOV"
+  [[ "$state" == game ]] && idle_apply
   exit 0
 }
 trap restore_and_exit TERM INT EXIT
 
 if [[ "${1:-}" == --once ]]; then
   # 单轮：评估一次、按需切换、退出。给断言脚本用，也便于手工验证。
-  if game_running; then apply "$GAME_CPU_GOV" "$GAME_GPU_GOV"
-  else apply "$IDLE_CPU_GOV" "$IDLE_GPU_GOV"; fi
+  if game_running; then apply "$GAME_CPU_GOV" "$(game_gpu_gov)"
+  else idle_apply; fi
   trap - TERM INT EXIT
   exit 0
 fi
@@ -104,12 +184,14 @@ while :; do
   if game_running; then
     if [[ "$state" != game ]]; then
       state=game
-      apply "$GAME_CPU_GOV" "$GAME_GPU_GOV"
+      apply "$GAME_CPU_GOV" "$(game_gpu_gov)"
+    elif ! game_applied; then
+      apply "$GAME_CPU_GOV" "$(game_gpu_gov)"
     fi
   else
     if [[ "$state" != idle ]]; then
       state=idle
-      apply "$IDLE_CPU_GOV" "$IDLE_GPU_GOV"
+      idle_apply
     fi
   fi
   sleep "$INTERVAL"

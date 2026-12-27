@@ -19,6 +19,7 @@ Armada OS (`20261109.dfed5d6`) on top of the alioth kernel/boot port from
 | Slot fallback safety | `alioth-mark-slot-successful.service` installed and enabled for `multi-user.target` |
 | Bluetooth | `/etc/bluetooth/main.conf`: `AutoEnable=true` |
 | FEX guest OS | enable `armada-guestos.service` after first boot (see below) |
+| Game tuning | `alioth-game-tune.service` enabled for `multi-user.target`: switches CPU (policies 0/4/7) and GPU governors to `performance` while a Steam game scope exists, and restores the governor of the current `armada-powerd` profile on exit |
 
 > Patch numbering note: upstream already uses `0027-asoc-qcom-*` and
 > `0028-drm-msm-*`; the two FT8756 patches were renamed to `0029`/`0030` so

@@ -43,6 +43,8 @@ Flip 2 / Mini、MANGMI Air Y Pro / Pocket Max、AYN Thor Lite），与 alioth �
 | `etc/sudoers.d/waydroid-gamemode` | 允许 `armada` 以 root 身份运行 `waydroid-gamemode --setup-fake-touch`，用于自动配置上述属性 |
 | `usr/lib/systemd/system/multi-user.target.wants/{waydroid-container,inputplumber}.service` | 开机启用 Waydroid 容器和 InputPlumber |
 | `usr/lib/systemd/system/waydroid-container.service.wants/armada-waydroid-input.service` | 随 Waydroid 容器启用输入桥接 |
+| `usr/lib/steamos-arm/alioth-game-tune` | 每 2 秒检查 cgroup 里的 Steam 游戏 scope（`app-steam-app*.scope`）；有游戏时把 CPU/GPU governor 切到 `performance`，退出后按当前 `armada-powerd` 档位恢复 governor（不动频率上限、温控和 CPU 亲和） |
+| `usr/lib/systemd/system/alioth-game-tune.service` | 上面脚本的 systemd unit；`multi-user.target.wants/` 里有 enable 链接，开机常驻 |
 
 ## 这台机器上「没有按键」意味着什么
 

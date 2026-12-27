@@ -19,6 +19,7 @@ Armada OS (`20261109.dfed5d6`) на базе порта ядра/загрузк�
 | Защита от отката слота | `alioth-mark-slot-successful.service` установлен и включён в `multi-user.target` |
 | Bluetooth | `/etc/bluetooth/main.conf`: `AutoEnable=true` |
 | FEX guest OS | после первой загрузки включить `armada-guestos.service` (см. ниже) |
+| Игровой тюнинг | `alioth-game-tune.service` включён в `multi-user.target`: пока существует Steam-игровой scope, переключает CPU (политики 0/4/7) и GPU governor на `performance`, а после выхода восстанавливает governor текущего профиля `armada-powerd` |
 
 > Нумерация патчей: в upstream уже заняты `0027-asoc-qcom-*` и
 > `0028-drm-msm-*`, поэтому два патча FT8756 переименованы в `0029`/`0030`,

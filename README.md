@@ -62,7 +62,8 @@ straight into Armada's Steam Game Mode session, with FEX and Proton for x86 game
   - `alioth-mark-slot-successful.service` enabled for `multi-user.target`;
   - `etc/bluetooth/main.conf`: `AutoEnable=true`;
   - `usr/local/bin/waydroid-gamemode`: launches Waydroid (Android 13) in Steam Game Mode via `cage` on Gamescope's Xwayland `DISPLAY=:1`, resizes the cage X11 window to 0,0 2400x1080 to fill the panel, automatically adds `persist.waydroid.fake_touch = *` to `/var/lib/waydroid/waydroid.cfg` and applies it via `waydroid upgrade --offline` when missing (through the `etc/sudoers.d/waydroid-gamemode` helper), and stops the Android session on exit;
-  - Waydroid services enabled in `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`.
+  - Waydroid services enabled in `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`;
+  - `usr/lib/steamos-arm/alioth-game-tune` + `alioth-game-tune.service` (enabled for `multi-user.target`): polls the cgroup tree every 2 s for a Steam game scope (`app-steam-app*.scope`); while a game is running it switches all CPU cpufreq policies (0/4/7) and the GPU devfreq governor to `performance`, then restores the governor from the current `armada-powerd` profile (`performance`/`balanced` -> `conservative`, GPU `simple_ondemand`, or `userspace` in manual GPU mode). It only writes governors — powerd/thermal frequency caps, fan control and CPU affinity are untouched.
 - **Docs**: [English](docs/alioth-7.2.8-ft8756.md) / [Русский](docs/alioth-7.2.8-ft8756.ru.md).
 
 ### Release `v7.2.8-ft8756`
@@ -254,7 +255,8 @@ Fedora bootc) на **Xiaomi POCO F3 / Redmi K40 (`alioth`, Snapdragon 870 / SM82
   - `alioth-mark-slot-successful.service` включён в `multi-user.target`;
   - `etc/bluetooth/main.conf`: `AutoEnable=true`;
   - `usr/local/bin/waydroid-gamemode`: запускает Waydroid (Android 13) в Steam Game Mode через `cage` на Xwayland `DISPLAY=:1` внутри Gamescope, изменяет размер X11-окна `cage` на 0,0 2400x1080 во весь экран, автоматически добавляет `persist.waydroid.fake_touch = *` в `/var/lib/waydroid/waydroid.cfg` и применяет его через `waydroid upgrade --offline`, если свойства ещё нет (через helper `etc/sudoers.d/waydroid-gamemode`), и останавливает сеанс Android при выходе;
-  - сервисы Waydroid включены в `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`.
+  - сервисы Waydroid включены в `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`;
+  - `usr/lib/steamos-arm/alioth-game-tune` + `alioth-game-tune.service` (включён в `multi-user.target`): раз в 2 с проверяет cgroup на наличие Steam-игрового scope (`app-steam-app*.scope`); пока игра запущена, переключает все CPU-политики cpufreq (0/4/7) и GPU devfreq governor на `performance`, а после выхода восстанавливает governor текущего профиля `armada-powerd` (`performance`/`balanced` -> `conservative`, GPU `simple_ondemand`, либо `userspace` в ручном GPU-режиме). Скрипт пишет только governor — лимиты частот powerd/thermal, управление вентилятором и CPU-аффинити не затрагиваются.
 - **Документация**: [English](docs/alioth-7.2.8-ft8756.md) / [Русский](docs/alioth-7.2.8-ft8756.ru.md).
 
 ### Релиз `v7.2.8-ft8756`

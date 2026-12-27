@@ -2577,7 +2577,11 @@ Ori 启动前 Steam 要处理 Vulkan 着色器（这台机器上跑了好几分�
 看一次 cgroup 树里有没有 `app.slice/app-steam-app<appid>-<pid>.scope` —— Steam
 给每个游戏（含手动加的非 Steam 游戏）都建一个这样的 scope，而 Steam 客户端自己
 在 `session.slice/steam.service`，不会误判。有游戏就把所有 cpufreq policy 和 GPU
-devfreq 切到 performance，游戏退出切回 schedutil / simple_ondemand。
+devfreq 切到 performance；游戏退出时按当前 `armada-powerd` 性能档恢复 governor
+（balanced/performance 档分别是 conservative/performance，GPU 自动档
+simple_ondemand、手动档 userspace；读不到 powerd 状态时退回 schedutil /
+simple_ondemand），游戏中途 powerd 换档或唤醒改写 governor 后下一轮会重新压回
+performance。
 
 **为什么不常开：** performance 对小核也生效，policy0 会一直钉在 1.80 GHz 待机。
 所以退出路径（包括 SIGTERM）必须恢复，unit 里因此写了 `KillSignal=SIGTERM` 和
