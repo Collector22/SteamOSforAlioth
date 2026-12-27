@@ -125,6 +125,7 @@ expects the x86 guest rootfs.
 3. **CS35L41 errors:** `cs35l41 ... -110` messages during audio bring-up;
    audio itself works.
 4. **Bluetooth in Steam UI:** see above; not a kernel regression.
+5. **KDE Plasma desktop:** the touchscreen behaves poorly in Plasma, so the desktop is usable only with a mouse. A mouse is picked up immediately, and a keyboard connected to the phone works too.
 
 ## Credits and license
 

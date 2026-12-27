@@ -41,6 +41,8 @@ straight into Armada's Steam Game Mode session, with FEX and Proton for x86 game
 |---|---|
 | ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![KDE Plasma desktop](docs/images/desktop-plasma.jpg) |
 
+> **Desktop note:** in KDE Plasma the touchscreen currently behaves poorly, so the desktop is usable only with a mouse. A mouse is picked up immediately, and a keyboard connected to the phone works too.
+
 ### Changes in this port
 
 - **FT8756 touchscreen**: `touchscreen-size-x = <1080>; touchscreen-size-y = <2400>;`
@@ -174,6 +176,7 @@ scripts/alioth-push-modules.sh
 - `cs35l41 ... -110` errors appear during audio bring-up; audio still works.
 - Steam UI may not list Bluetooth devices until Steam (or the phone) is
   restarted; `hci0` itself is up.
+- KDE Plasma desktop: the touchscreen behaves poorly there; use a mouse (picked up immediately, and a keyboard connected to the phone works too).
 - The stock `docs/alioth.md` contains the original kernel-port engineering notes
   (some sections are in Chinese).
 
@@ -226,6 +229,8 @@ Fedora bootc) на **Xiaomi POCO F3 / Redmi K40 (`alioth`, Snapdragon 870 / SM82
 | Steam Game Mode | Рабочий стол KDE Plasma |
 |---|---|
 | ![Steam Game Mode](docs/images/steam-gamemode.jpg) | ![Рабочий стол KDE Plasma](docs/images/desktop-plasma.jpg) |
+
+> **Заметка про рабочий стол:** в KDE Plasma тачскрин сейчас работает криво, поэтому рабочий стол используется только с мышкой. Мышка подхватывается сразу, клавиатура тоже работает, если подключить её к телефону.
 
 ### Что добавлено в этом порту
 
@@ -362,6 +367,7 @@ scripts/alioth-push-modules.sh
 - Ошибки `cs35l41 ... -110` при инициализации звука; сам звук работает.
 - Steam UI может не показывать Bluetooth-устройства до перезапуска Steam (или
   телефона); сам `hci0` поднят.
+- Рабочий стол KDE Plasma: тачскрин там работает криво; нужна мышка (подхватывается сразу, клавиатура тоже работает, если подключить её к телефону).
 - В `docs/alioth.md` остались исходные инженерные заметки порта ядра (часть
   разделов на китайском).
 
