@@ -75,8 +75,7 @@ ALIOTH_FW_DIR=work/alioth-fw ./make-steamos-alioth.sh --install \
 Follow the upstream README / `docs/alioth.md` for host prerequisites
 (`docker`/`podman`, `dtc`, static aarch64 busybox, ROCKNIX checkout) and
 flashing. Never flash `abl_a/b`, `xbl_a/b`, `super` or the modem/bootloader
-partitions, and never publish `userdata`, Steam credentials, SSH keys or
-`persist`/`modemst`.
+partitions.
 
 After first boot (or if the armada image has it masked):
 
@@ -133,5 +132,5 @@ This fork inherits the upstream project's GPL-2.0 license (`LICENSE`) and
 all credits of [`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth),
 [armada-os/armada](https://github.com/armada-os/armada), ROCKNIX and the mainline Linux kernel. Our added patches,
 overlay files and documentation are released under the same GPL-2.0 terms.
-No Steam binaries, rootfs images with user data, credentials, or signed
-phone-specific firmware blobs are included in this repository.
+No Steam binaries, rootfs images, or signed phone-specific firmware blobs
+are included in this repository.

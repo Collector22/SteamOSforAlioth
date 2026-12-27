@@ -75,8 +75,7 @@ ALIOTH_FW_DIR=work/alioth-fw ./make-steamos-alioth.sh --install \
 Предварительные требования хоста (`docker`/`podman`, `dtc`, статический
 aarch64 busybox, checkout ROCKNIX) и инструкции по прошивке — в upstream
 README и `docs/alioth.md`. Не прошивать `abl_a/b`, `xbl_a/b`, `super`,
-загрузчик/модем; не публиковать `userdata`, Steam-логины, SSH-ключи,
-`persist`/`modemst`.
+загрузчик/модем.
 
 После первой загрузки (или если в armada-образе сервис замаскирован):
 
@@ -132,5 +131,5 @@ FEX compat tool из Steam.
 [`ShouChenICU/SteamOSforAlioth`](https://github.com/ShouChenICU/SteamOSforAlioth),
 [armada-os/armada](https://github.com/armada-os/armada), ROCKNIX и mainline Linux. Наши патчи, overlay-файлы и
 документация распространяются на тех же условиях GPL-2.0. В репозиторий не
-включены бинарники Steam, образы rootfs с пользовательскими данными,
-учётные данные или подписанные firmware-блобы конкретного телефона.
+включены бинарники Steam, образы rootfs или подписанные firmware-блобы
+конкретного телефона.
