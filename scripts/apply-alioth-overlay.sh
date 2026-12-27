@@ -38,9 +38,18 @@ mapfile -t files < <(cd "$OVL" && find etc usr -type f | sort)
 # 原样保留权限位，不要一律 0644：alioth-firstboot 是要被 systemd 执行的，
 # 装成 0644 的话 ExecStart 会以 203/EXEC 失败，而那条日志离「首次开机没
 # 扩展根文件系统」这个症状很远。
+# git 只能保存 0644/0755；sudoers.d 必须是 0440，否则 visudo 会报警。
+overlay_mode() {
+  if [[ "$1" == etc/sudoers.d/* ]]; then
+    echo 440
+  else
+    stat -c %a "$OVL/$1"
+  fi
+}
+
 log "装入 ${#files[@]} 个文件 → $R"
 for f in "${files[@]}"; do
-  install -D -m "$(stat -c %a "$OVL/$f")" "$OVL/$f" "$R/$f"
+  install -D -m "$(overlay_mode "$f")" "$OVL/$f" "$R/$f"
 done
 
 # 符号链接要原样复制（install 会跟过去把目标文件复制一份）。unit 的
@@ -59,7 +68,7 @@ upper="$R/var/lib/overlays/etc/upper"
 n=0
 for f in "${files[@]}"; do
   [[ "$f" == etc/* ]] || continue
-  install -D -m0644 "$OVL/$f" "$upper/${f#etc/}"
+  install -D -m "$(overlay_mode "$f")" "$OVL/$f" "$upper/${f#etc/}"
   n=$((n + 1))
 done
 log "其中 $n 个 etc/ 文件已镜像到 var/lib/overlays/etc/upper"

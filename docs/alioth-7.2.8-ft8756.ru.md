@@ -104,7 +104,8 @@ FEX compat tool из Steam.
 - `armada-guestos.service` размаскирован, включён и активен.
 - Waydroid (Android 13, Vanilla) работает полноэкранно 2400x1080 в Steam Game
   Mode через ярлык **Waydroid** (`/usr/local/bin/waydroid-gamemode` -> `cage`
-  на Xwayland `DISPLAY=:1` внутри Gamescope); тачскрин и звук работают, а
+  на Xwayland `DISPLAY=:1` внутри Gamescope); работают тачскрин (включая
+  свайпы через `persist.waydroid.fake_touch = *`) и звук, а
   `waydroid-container.service`, `armada-waydroid-input.service` и
   `inputplumber.service` включены.
 

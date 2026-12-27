@@ -81,6 +81,15 @@ done < <(cd "$OVL" && find etc usr -type l | sort)
   && pass "符号链接仍是链接" "overlay 里的符号链接装进去仍是符号链接" \
   || fail "符号链接仍是链接" "变成了普通文件: ${badlink[*]}"
 
+# 2d. sudoers.d 文件必须是 0440（git 保存不了 0440，apply 脚本要补上）。
+if [[ -f "$OVL/etc/sudoers.d/waydroid-gamemode" ]]; then
+  m1="$(stat -c %a "$R/etc/sudoers.d/waydroid-gamemode" 2>/dev/null || echo missing)"
+  m2="$(stat -c %a "$R/var/lib/overlays/etc/upper/sudoers.d/waydroid-gamemode" 2>/dev/null || echo missing)"
+  [[ "$m1" == 440 && "$m2" == 440 ]] \
+    && pass "sudoers 权限" "etc/sudoers.d/waydroid-gamemode 在下层和 upper 都是 0440" \
+    || fail "sudoers 权限" "sudoers drop-in 权限不对: lower=$m1 upper=$m2"
+fi
+
 # 3. 互斥：除了我们自己的 profile，不能有第二个 InputPlumber CompositeDevice
 #    认领 alioth 的 DT model。掌机的 5 个 profile 都 gate 在各自的 model 上，
 #    所以它们是惰性的 —— 这条断言守的是「以后谁加了个 catch-all」。

@@ -39,7 +39,8 @@ Flip 2 / Mini、MANGMI Air Y Pro / Pocket Max、AYN Thor Lite），与 alioth �
 | `usr/share/alsa/ucm2/conf.d/sm8250/xiaomi-alioth.conf` | UCM 入口，文件名 = 声卡名 |
 | `usr/lib/steamos-arm/alioth-firstboot` | 首次开机把根文件系统扩展到 106 GiB，然后标记 A/B successful |
 | `usr/lib/systemd/system/alioth-firstboot.service` | 上面那个脚本的 unit（+ `sysinit.target.wants/` 里的 enable 链接） |
-| `usr/local/bin/waydroid-gamemode` | 在 Steam Game Mode 里通过 `cage`（Gamescope Xwayland `DISPLAY=:1`）启动 Waydroid (Android 13)，把 X11 窗口调整为 0,0 2400×1080 铺满屏幕，退出时停止会话 |
+| `usr/local/bin/waydroid-gamemode` | 在 Steam Game Mode 里通过 `cage`（Gamescope Xwayland `DISPLAY=:1`）启动 Waydroid (Android 13)，把 X11 窗口调整为 0,0 2400×1080 铺满屏幕；如果缺少 `persist.waydroid.fake_touch = *` 则自动写入 `waydroid.cfg` 并执行 `waydroid upgrade --offline`；退出时停止会话 |
+| `etc/sudoers.d/waydroid-gamemode` | 允许 `armada` 以 root 身份运行 `waydroid-gamemode --setup-fake-touch`，用于自动配置上述属性 |
 | `usr/lib/systemd/system/multi-user.target.wants/{waydroid-container,inputplumber}.service` | 开机启用 Waydroid 容器和 InputPlumber |
 | `usr/lib/systemd/system/waydroid-container.service.wants/armada-waydroid-input.service` | 随 Waydroid 容器启用输入桥接 |
 

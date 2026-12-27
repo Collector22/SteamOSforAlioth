@@ -105,7 +105,8 @@ expects the x86 guest rootfs.
 - `armada-guestos.service` unmasked, enabled and active.
 - Waydroid (Android 13, Vanilla) runs full-screen 2400x1080 in Steam Game Mode
   via the **Waydroid** shortcut (`/usr/local/bin/waydroid-gamemode` -> `cage`
-  on Gamescope's Xwayland `DISPLAY=:1`); touch and audio work, and
+  on Gamescope's Xwayland `DISPLAY=:1`); touch (including swipe gestures via
+  `persist.waydroid.fake_touch = *`) and audio work, and
   `waydroid-container.service`, `armada-waydroid-input.service` and
   `inputplumber.service` are enabled.
 

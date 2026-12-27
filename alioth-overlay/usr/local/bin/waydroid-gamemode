@@ -1,6 +1,48 @@
 #!/bin/bash
 # Launch Waydroid (Android full UI) as a cage kiosk window inside Gamescope.
 set -u
+
+# Root-only helper (invoked through sudo -n by the launcher below). Ensures
+# Android treats touch input as real touch (swipes/gestures in browsers and
+# games) by adding persist.waydroid.fake_touch = * to Waydroid's config if
+# missing and regenerating waydroid_base.prop with `waydroid upgrade --offline`.
+if [ "${1:-}" = "--setup-fake-touch" ]; then
+    if [ "$(id -u)" -ne 0 ]; then
+        echo "waydroid-gamemode: --setup-fake-touch must run as root" >&2
+        exit 1
+    fi
+    cfg=/var/lib/waydroid/waydroid.cfg
+    if [ ! -f "$cfg" ]; then
+        echo "waydroid-gamemode: $cfg not found, skipping fake_touch setup" >&2
+        exit 0
+    fi
+    if grep -qE '^[[:space:]]*persist\.waydroid\.fake_touch[[:space:]]*=' "$cfg"; then
+        echo "waydroid-gamemode: persist.waydroid.fake_touch already configured"
+        exit 0
+    fi
+    cp -a "$cfg" "$cfg.bak.$(date +%s)" 2>/dev/null || true
+    /usr/bin/python3 - "$cfg" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+lines = p.read_text(encoding='utf-8').splitlines()
+lines = [l for l in lines if not l.strip().startswith('persist.waydroid.fake_touch')]
+try:
+    idx = lines.index('[properties]')
+except ValueError:
+    lines += ['', '[properties]']
+    idx = len(lines) - 1
+insert = idx + 1
+while insert < len(lines) and lines[insert].strip():
+    insert += 1
+lines.insert(insert, 'persist.waydroid.fake_touch = *')
+p.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+PY
+    # Regenerate waydroid_base.prop (and restart the container if it was running).
+    /usr/bin/waydroid upgrade --offline
+    exit $?
+fi
+
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}"
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
 # Games run on Gamescope's Xwayland :1; force cage to use the X11 backend there.
@@ -15,6 +57,12 @@ mkdir -p /tmp/waydroid-gamemode
 echo "start $(date) user=$(id -un) DISPLAY=${DISPLAY:-} WLR_BACKENDS=${WLR_BACKENDS:-}" >> /tmp/waydroid-gamemode/launch.log
 # Kill stale user session so the session starts inside cage's display
 /usr/bin/waydroid session stop >/dev/null 2>&1 || true
+
+# Make sure Android receives real touch events (swipes/gestures) instead of a
+# mouse pointer. The config is root-owned, so use the narrow sudoers helper.
+if ! grep -qE '^[[:space:]]*persist\.waydroid\.fake_touch[[:space:]]*=' /var/lib/waydroid/waydroid.cfg 2>/dev/null; then
+    /usr/bin/sudo -n /usr/local/bin/waydroid-gamemode --setup-fake-touch >> /tmp/waydroid-gamemode/launch.log 2>&1 || echo "fake_touch setup failed" >> /tmp/waydroid-gamemode/launch.log
+fi
 
 /usr/bin/cage -d -- /usr/bin/waydroid show-full-ui &
 cage_pid=$!

@@ -33,7 +33,7 @@ straight into Armada's Steam Game Mode session, with FEX and Proton for x86 game
 | Wireless | Wi-Fi QCA6390 (`ath11k`) and Bluetooth (`hci0`, enabled at boot with `AutoEnable=true`) |
 | x86 games | Steam + **FEX** (`FEX-2612.1`) + **Proton**; `armada-guestos.service` mounts the FEX guest rootfs |
 | Boot / GPT | Stock Xiaomi ABL, `boot_a` slot, active slot marked successful automatically on every boot |
-| Android | **Waydroid (Android 13, Vanilla)** in Steam Game Mode via a non-Steam **Waydroid** shortcut (`/usr/local/bin/waydroid-gamemode` -> `cage` on Gamescope's Xwayland `DISPLAY=:1`, full-screen 2400x1080); touch and audio work |
+| Android | **Waydroid (Android 13, Vanilla)** in Steam Game Mode via a non-Steam **Waydroid** shortcut (`/usr/local/bin/waydroid-gamemode` -> `cage` on Gamescope's Xwayland `DISPLAY=:1`, full-screen 2400x1080); touch, swipe gestures (`persist.waydroid.fake_touch = *`) and audio work |
 | Other | UFS storage, charge guard, USB NCM / SSH for bring-up, inputplumber gamepad handling (Volume Up -> Steam Guide, Volume Down -> Quick Access) |
 
 ### Screenshots
@@ -61,7 +61,7 @@ straight into Armada's Steam Game Mode session, with FEX and Proton for x86 game
   - `etc/modules-load.d/ft8756.conf`: autoload `ft8756` at boot;
   - `alioth-mark-slot-successful.service` enabled for `multi-user.target`;
   - `etc/bluetooth/main.conf`: `AutoEnable=true`;
-  - `usr/local/bin/waydroid-gamemode`: launches Waydroid (Android 13) in Steam Game Mode via `cage` on Gamescope's Xwayland `DISPLAY=:1`, resizes the cage X11 window to 0,0 2400x1080 to fill the panel, and stops the Android session on exit;
+  - `usr/local/bin/waydroid-gamemode`: launches Waydroid (Android 13) in Steam Game Mode via `cage` on Gamescope's Xwayland `DISPLAY=:1`, resizes the cage X11 window to 0,0 2400x1080 to fill the panel, automatically adds `persist.waydroid.fake_touch = *` to `/var/lib/waydroid/waydroid.cfg` and applies it via `waydroid upgrade --offline` when missing (through the `etc/sudoers.d/waydroid-gamemode` helper), and stops the Android session on exit;
   - Waydroid services enabled in `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`.
 - **Docs**: [English](docs/alioth-7.2.8-ft8756.md) / [Русский](docs/alioth-7.2.8-ft8756.ru.md).
 
@@ -225,7 +225,7 @@ Fedora bootc) на **Xiaomi POCO F3 / Redmi K40 (`alioth`, Snapdragon 870 / SM82
 | Связь | Wi-Fi QCA6390 (`ath11k`) и Bluetooth (`hci0`, включается при загрузке через `AutoEnable=true`) |
 | x86-игры | Steam + **FEX** (`FEX-2612.1`) + **Proton**; `armada-guestos.service` монтирует FEX guest rootfs |
 | Загрузка / GPT | Штатный Xiaomi ABL, слот `boot_a`, активный слот автоматически отмечается successful при каждой загрузке |
-| Android | **Waydroid (Android 13, Vanilla)** в Steam Game Mode через сторонний ярлык **Waydroid** (`/usr/local/bin/waydroid-gamemode` -> `cage` на Xwayland `DISPLAY=:1` внутри Gamescope, полноэкранно 2400x1080); тачскрин и звук работают |
+| Android | **Waydroid (Android 13, Vanilla)** в Steam Game Mode через сторонний ярлык **Waydroid** (`/usr/local/bin/waydroid-gamemode` -> `cage` на Xwayland `DISPLAY=:1` внутри Gamescope, полноэкранно 2400x1080); работают тачскрин, свайпы (`persist.waydroid.fake_touch = *`) и звук |
 | Прочее | UFS, charge guard, USB NCM / SSH для отладки, обработка геймпада через inputplumber (Громкость+ -> меню Steam, Громкость- -> быстрый доступ) |
 
 ### Скриншоты
@@ -253,7 +253,7 @@ Fedora bootc) на **Xiaomi POCO F3 / Redmi K40 (`alioth`, Snapdragon 870 / SM82
   - `etc/modules-load.d/ft8756.conf`: автозагрузка `ft8756` при старте;
   - `alioth-mark-slot-successful.service` включён в `multi-user.target`;
   - `etc/bluetooth/main.conf`: `AutoEnable=true`;
-  - `usr/local/bin/waydroid-gamemode`: запускает Waydroid (Android 13) в Steam Game Mode через `cage` на Xwayland `DISPLAY=:1` внутри Gamescope, изменяет размер X11-окна `cage` на 0,0 2400x1080 во весь экран и останавливает сеанс Android при выходе;
+  - `usr/local/bin/waydroid-gamemode`: запускает Waydroid (Android 13) в Steam Game Mode через `cage` на Xwayland `DISPLAY=:1` внутри Gamescope, изменяет размер X11-окна `cage` на 0,0 2400x1080 во весь экран, автоматически добавляет `persist.waydroid.fake_touch = *` в `/var/lib/waydroid/waydroid.cfg` и применяет его через `waydroid upgrade --offline`, если свойства ещё нет (через helper `etc/sudoers.d/waydroid-gamemode`), и останавливает сеанс Android при выходе;
   - сервисы Waydroid включены в `multi-user.target`: `waydroid-container.service`, `armada-waydroid-input.service`, `inputplumber.service`.
 - **Документация**: [English](docs/alioth-7.2.8-ft8756.md) / [Русский](docs/alioth-7.2.8-ft8756.ru.md).
 
