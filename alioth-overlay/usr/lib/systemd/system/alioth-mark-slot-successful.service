@@ -1,0 +1,13 @@
+[Unit]
+Description=Mark the active alioth boot slot successful (qbootctl -u equivalent)
+Documentation=file:///usr/lib/steamos-arm/alioth-mark-slot-successful
+After=local-fs.target systemd-udevd.service
+ConditionPathExists=/usr/lib/steamos-arm/alioth-mark-slot-successful
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /usr/lib/steamos-arm/alioth-mark-slot-successful
+
+[Install]
+WantedBy=multi-user.target
