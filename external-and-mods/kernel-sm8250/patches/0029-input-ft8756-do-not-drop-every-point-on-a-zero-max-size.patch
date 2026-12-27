@@ -1,0 +1,76 @@
+From: alioth touch bring-up
+Subject: [PATCH] input: ft8756: do not drop every point on a zero max size
+
+touchscreen-size-x/y are optional device-tree properties. When they are
+absent touchscreen_parse_properties() leaves prop.max_x and prop.max_y at
+zero, and ft8756_report() rejects each point with
+
+    if ((obj->x > ts->prop.max_x) || (obj->y > ts->prop.max_y))
+            continue;
+
+The controller then scans, raises an interrupt per frame and returns
+perfectly good coordinates, but not one event reaches the input layer.
+The only trace is the WARN_ON taken at probe and TAINT_W.
+
+Fall back to the panel's native resolution instead of trusting the DT to
+carry the size, and log what is being reported so the next bring-up does
+not have to guess. The debug_frame messages cost nothing while ft8756.debug
+is off.
+
+---
+--- a/drivers/input/touchscreen/ft8756.c
++++ b/drivers/input/touchscreen/ft8756.c
+@@ -398,8 +398,22 @@
+ 	/* Parse touchscreen properties */
+ 	touchscreen_parse_properties(ts->input, true, &ts->prop);
+ 
+-	/* Check if the maximum x-coordinate is valid */
+-	WARN_ON(ts->prop.max_x < 1);
++	/*
++	 * touchscreen-size-x/y are optional, and without them the input
++	 * core leaves max_x/max_y at zero. ft8756_report() then drops
++	 * every point on its bounds check, so the controller scans and
++	 * raises interrupts but the device never emits an event -- and
++	 * the only symptom is a WARN and a silent touchscreen. Fall back
++	 * to the panel's native resolution.
++	 */
++	if (ts->prop.max_x < 1)
++		ts->prop.max_x = TOUCH_DEFAULT_MAX_WIDTH;
++	if (ts->prop.max_y < 1)
++		ts->prop.max_y = TOUCH_DEFAULT_MAX_HEIGHT;
++
++	dev_info(dev, "reporting x 0..%d y 0..%d (swapped=%d invert x=%d y=%d)\n",
++		 ts->prop.max_x - 1, ts->prop.max_y - 1,
++		 ts->prop.swap_x_y, ts->prop.invert_x, ts->prop.invert_y);
+ 
+ 	/* Initialize multitouch slots for the input device */
+ 	ret = input_mt_init_slots(ts->input, TOUCH_MAX_FINGER_NUM,
+@@ -464,8 +478,14 @@
+ 			obj->y = ((point[base + 4] & 0xF) << 8) + (point[base + 5] & 0xFF);
+ 
+ 			if ((obj->x > ts->prop.max_x) ||
+-				(obj->y > ts->prop.max_y))
++				(obj->y > ts->prop.max_y)) {
++				if (ft8756_debug_frames)
++					dev_err(ts->dev,
++						"pt %d out of bounds: x=%u y=%u (max %d/%d)\n",
++						i, obj->x, obj->y,
++						ts->prop.max_x, ts->prop.max_y);
+ 				continue;
++			}
+ 
+ 			obj->p = point[base + 6];
+ 			obj->area = point[base + 7] >> 4;
+@@ -479,6 +499,12 @@
+ 			if (obj->p == 0)
+ 				obj->p = 1;
+ 
++			if (ft8756_debug_frames)
++				dev_err(ts->dev,
++					"pt %d report id=%u x=%u y=%u area=%u p=%u\n",
++					i, input_id, obj->x, obj->y,
++					obj->area, obj->p);
++
+ 			input_mt_slot(input, input_id);
+ 			input_mt_report_slot_state(input,
+ 							MT_TOOL_FINGER, true);

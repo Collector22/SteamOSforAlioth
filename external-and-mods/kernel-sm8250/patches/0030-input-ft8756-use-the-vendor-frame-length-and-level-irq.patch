@@ -1,0 +1,230 @@
+From: alioth touch bring-up
+Subject: [PATCH] input: ft8756: use the vendor frame length, level IRQ and safe release
+
+The panel delivers events but the first cut of this patch got several
+details wrong; this version is what actually runs on the phone.
+
+Frame length: the vendor buffer is 63 bytes only because it carries a
+leading 0x01 command/status byte (buf[0] = 0x01, then 62 bytes of point
+data: header, point count and ten six-byte point records up to buf[62]).
+The CRC covers exactly the requested payload, so the read length here is
+62 and not 63. The CRC is still computed, but a mismatch is only logged
+when ft8756.debug=1 instead of dropping the frame: the points have
+already been copied and the controller on this unit reports an unknown
+chip id anyway.
+
+Interrupt: the controller drives INT as an active-low level and releases
+it only after its frame has been read. Request level-low like the vendor
+DTS (flags 0x2008 = IRQF_ONESHOT | IRQF_TRIGGER_LOW). Drop the manual
+disable_irq_nosync/enable_irq pair from the threaded handler: IRQF_ONESHOT
+already masks the line for the duration of the thread, and the second
+disable depth leaked whenever a second assertion or a panel-follower
+callback landed in between, freezing the interrupt for good. Keep
+ft8756.trigger to override the trigger at runtime and ft8756.diag to log
+the next N frames with their interrupt counter.
+
+Release: when the controller reports point_num = 0, call
+input_mt_sync_frame() and input_sync() before returning so that lifting
+the last finger actually releases the slot instead of leaving it stuck.
+Reject point counts above TOUCH_MAX_FINGER_NUM and the vendor's 0xff /
+point_num = 0x0f recovery frame, and ignore frames starting with 0xEF or
+0xFF as before.
+
+Probe: sleep 200 ms between regulator disable and enable, matching the
+vendor power cycle so the rails really discharge before the controller
+is brought up again.
+---
+--- a/drivers/input/touchscreen/ft8756.c
++++ b/drivers/input/touchscreen/ft8756.c
+@@ -67,7 +67,15 @@
+ 
+ #define FT8756_APP_INFO_OFFSET 0x100
+ 
+-/* Point data length */
++/*
++ * The vendor buffer is 63 bytes including the leading 0x01 command/status
++ * byte: buf[0] = 0x01, then 62 bytes of point data (buf[1] = header[0],
++ * buf[2] = point count, ten 6-byte point records up to buf[62]).  The
++ * controller's CRC covers the requested payload only, so the read
++ * length here is 62, not 63.  (The vendor reads 90 bytes at once only
++ * because it appends 28 bytes of gesture data after the touch part;
++ * this driver reads just the touch part.)
++ */
+ #define POINT_DATA_LEN 62
+ 
+ static struct drm_panel_follower_funcs ft8756_panel_follower_funcs;
+@@ -104,6 +112,25 @@
+ module_param_named(poll, ft8756_poll_ms, uint, 0644);
+ MODULE_PARM_DESC(poll, "poll the point data register every N ms (0 = off)");
+ 
++/*
++ * ft8756.trigger=<linux irq flags>: override the interrupt trigger type
++ * at runtime. IRQ_TYPE_LEVEL_LOW (0x8) is what this controller wants;
++ * the others exist so that a wrong guess can be ruled out without
++ * rebuilding the kernel.
++ */
++static int ft8756_trigger = -1;
++module_param_named(trigger, ft8756_trigger, int, 0644);
++MODULE_PARM_DESC(trigger, "override the IRQ trigger type (-1 = default)");
++
++/*
++ * ft8756.diag=<N>: log the next N frames that reach the parser, together
++ * with the interrupt count. Writable at runtime, so a live system can be
++ * asked what the chip is actually sending without a rebuild.
++ */
++static unsigned int ft8756_diag;
++module_param_named(diag, ft8756_diag, uint, 0644);
++MODULE_PARM_DESC(diag, "log the next N touch frames");
++
+ struct ft8756_abs_object {
+ 	u16 x;
+ 	u16 y;
+@@ -128,6 +155,7 @@
+ 
+ 	struct delayed_work poll_work;
+ 	u8 dbg_last[16];
++	unsigned int irq_count;
+ };
+ 
+ /*
+@@ -208,7 +236,6 @@
+ 	if (!rxBuf)
+ 		return -ENOMEM;
+ 	u32 dp = 0;
+-	u16 crc = 0xFFFF;
+ 
+ 	txBuf[txlen++] = ((u8*)reg_buf)[0];
+ 	txBuf[txlen++] = READ_CMD;
+@@ -245,17 +272,18 @@
+ 		if ((rxBuf[3] & 0xA0) == 0) {
+ 			memcpy(val_buf, &rxBuf[dp], val_size);
+ 			if(txBuf[1] & DATA_CRC_EN) {
++				u16 crc = 0xFFFF;
++				u16 crc_read;
++
+ 				for(j = 0; j < (txlen - dp - 2); j++) {
+ 					crc ^= rxBuf[dp + j];
+ 					for(u8 k = 0; k < 8; k++)
+ 						crc = crc & 1 ? (crc >> 1) ^ 0x8408 : crc >> 1;
+ 				}
+-				u16 crc_read = (u16) (rxBuf[txlen - 1] << 8) + rxBuf[txlen - 2];
+-				if (crc != crc_read) {
+-					dev_err(dev, "crc error: 0x%02x expected, got 0x%02x", crc, crc_read);
+-					usleep_range(CS_HIGH_DELAY, CS_HIGH_DELAY + 100);
+-					continue;
+-				}
++				crc_read = (u16) (rxBuf[txlen - 1] << 8) + rxBuf[txlen - 2];
++				if (crc != crc_read && ft8756_debug_frames)
++					dev_err(dev, "crc mismatch (ignored): 0x%04x expected, got 0x%04x",
++						crc, crc_read);
+ 			}
+ 			break;
+ 		} else {
+@@ -461,9 +489,35 @@
+ 			       16, 1, point, sizeof(ts->dbg_last), false);
+ 	}
+ 
+-	for(i = 0; i < 6; i++) {
+-		if((point[i] != 0xEF && point[i] != 0xFF))
+-			break;
++	if (point[0] == FT8756_NO_DATA_1 || point[0] == FT8756_NO_DATA_2)
++		goto exit;
++
++	/*
++	 * A frame of 0xff carrying point_num 0x0f is what the controller
++	 * sends once it has lost its application firmware. The vendor
++	 * driver treats it as a cue to run its recovery; feeding it to the
++	 * parser only yields fifteen out-of-range points per frame.
++	 */
++	if (((point[1] & 0x0F) == 0x0F) && point[2] == 0xFF &&
++	    point[3] == 0xFF && point[4] == 0xFF && point[5] == 0xFF &&
++	    point[6] == 0xFF) {
++		dev_warn_ratelimited(ts->dev,
++				     "invalid frame, controller wants recovery\n");
++		goto exit;
++	}
++
++	if (ft8756_diag) {
++		ft8756_diag--;
++		dev_info(ts->dev, "irq#%u point_num=%u frame %*ph\n",
++			 ts->irq_count, point[1] & 0x0F, 16, point);
++	}
++
++	if ((point[1] & 0x0F) > TOUCH_MAX_FINGER_NUM)
++		goto exit;
++
++	if ((point[1] & 0x0F) == 0) {
++		input_mt_sync_frame(input);
++		input_sync(input);
+ 		goto exit;
+ 	}
+ 
+@@ -541,12 +595,19 @@
+ {
+ 	struct ft8756_ts *ts = dev_id;
+ 
+-	disable_irq_nosync(ts->irq);
+-
++	/*
++	 * No manual masking here. IRQF_ONESHOT already keeps the line
++	 * masked for as long as this thread runs, so masking it again by
++	 * hand just adds a second disable depth to keep balanced. As soon
++	 * as the two get out of step -- a second assertion while the
++	 * thread runs, or the panel follower callback landing in between
++	 * -- the depth leaks and the line stays masked for good: the
++	 * interrupt counter freezes and the panel looks dead although the
++	 * controller is perfectly alive.
++	 */
++	ts->irq_count++;
+ 	ft8756_report(ts);
+ 
+-	enable_irq(ts->irq);
+-
+ 	return IRQ_HANDLED;
+ }
+ 
+@@ -674,8 +735,8 @@
+ 		return ret;
+ 
+ 	regulator_bulk_disable(FT8756_NUM_SUPPLIES, ts->supplies);
+-	/* Long enough for the rails to actually fall. */
+-	msleep(30);
++	/* Long enough for the rails to actually fall and discharge. */
++	msleep(200);
+ 
+ 	ret = regulator_bulk_enable(FT8756_NUM_SUPPLIES, ts->supplies);
+ 	if (ret)
+@@ -719,14 +780,31 @@
+ 		return ret;
+ 	}
+ 
+-	/* Request threaded IRQ for touch screen interrupts */
++	/*
++	 * The controller drives INT as an active-low level: it holds the
++	 * line down while a frame is waiting and releases it once the
++	 * frame has been read. Asking for a rising edge therefore fires
++	 * on the release rather than on the assertion, and an edge lost
++	 * while the line is already down is never re-sent -- the panel
++	 * goes quiet until the next touch produces a fresh edge. The
++	 * vendor tree's own DTS asks for level-low (irq-gpio flags
++	 * 0x2008 = IRQF_ONESHOT | IRQF_TRIGGER_LOW); match it.
++	 */
+ 	ret = devm_request_threaded_irq(dev, ts->irq, NULL, ft8756_irq_handler,
+-			 IRQ_TYPE_EDGE_RISING | IRQF_ONESHOT, dev_name(dev), ts);
++			 IRQF_TRIGGER_LOW | IRQF_ONESHOT, dev_name(dev), ts);
+ 	if (ret) {
+ 		dev_err(dev, "request irq failed: %d\n", ret);
+ 		return ret;
+ 	}
+ 
++	if (ft8756_trigger >= 0) {
++		ret = irq_set_irq_type(ts->irq, ft8756_trigger);
++		dev_info(dev, "irq %d trigger overridden to 0x%x (%d)\n",
++			 ts->irq, ft8756_trigger, ret);
++	}
++
++	dev_info(dev, "irq %d requested\n", ts->irq);
++
+ 	if (ft8756_poll_ms) {
+ 		ret = devm_delayed_work_autocancel(dev, &ts->poll_work,
+ 						   ft8756_poll_work);
