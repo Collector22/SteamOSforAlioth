@@ -157,8 +157,6 @@ scripts/alioth-push-modules.sh
   ```
 - **Partitions**: keep `super`, `abl_*`, `xbl_*`, `modem_*` and the bootloader
   untouched. A mistake there may only be recoverable through EDL 9008.
-- **User data**: never publish `userdata.img`, Steam credentials, SSH keys,
-  Wi-Fi passwords, `persist`/`modemst` or any signed firmware.
 
 ### Known issues
 
@@ -347,8 +345,6 @@ scripts/alioth-push-modules.sh
   ```
 - **Разделы**: не трогайте `super`, `abl_*`, `xbl_*`, `modem_*` и загрузчик.
   Ошибка здесь может потребовать восстановления только через EDL 9008.
-- **Данные пользователя**: никогда не публикуйте `userdata.img`, Steam-логины,
-  SSH-ключи, Wi-Fi-пароли, `persist`/`modemst` и подписанные firmware-блобы.
 
 ### Известные проблемы
 
