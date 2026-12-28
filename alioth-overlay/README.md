@@ -45,6 +45,8 @@ Flip 2 / Mini、MANGMI Air Y Pro / Pocket Max、AYN Thor Lite），与 alioth �
 | `usr/lib/systemd/system/waydroid-container.service.wants/armada-waydroid-input.service` | 随 Waydroid 容器启用输入桥接 |
 | `usr/lib/steamos-arm/alioth-game-tune` | 每 2 秒检查 cgroup 里的 Steam 游戏 scope（`app-steam-app*.scope`）；有游戏时把 CPU/GPU governor 切到 `performance`，退出后按当前 `armada-powerd` 档位恢复 governor（不动频率上限、温控和 CPU 亲和） |
 | `usr/lib/systemd/system/alioth-game-tune.service` | 上面脚本的 systemd unit；`multi-user.target.wants/` 里有 enable 链接，开机常驻 |
+| `usr/share/gamescope/reshade/Shaders/CAS.fx`、`ReShade.fxh` | gamescope ReShade 用的 AMD FidelityFX CAS 锐化；原版 CAS.fx 用 `tex2Doffset`，gamescope 的 ReShade 不认，已改成 `tex2D`；`ReShade.fxh` 是它 `#include` 的头文件 |
+| `usr/lib/systemd/system/multi-user.target.wants/{armada-decky-sync,armada-control,plugin_loader}.service` | 开机启用 Decky 插件加载和 Armada Control：`armada-decky-sync` 先把 PluginLoader 与插件铺进 `~/homebrew`（它的 `Before=plugin_loader.service` 保证顺序），`armada-control` 提供 `/run/armada/control.sock`，`plugin_loader` 启动 Decky（unit 由 Armada 基础镜像的 `/etc/systemd/system/plugin_loader.service` 提供）；这样 Steam 里 `Armada Control → Compatibility → Advanced → Turnip` 开箱可用 |
 
 ## 这台机器上「没有按键」意味着什么
 

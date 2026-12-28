@@ -339,6 +339,40 @@ nospatial_pm = 'permission_manager_name = "steamos-default-nospatial"' in wp_src
 check("关了空间音频就选 nospatial 权限管理器", spatial_off == nospatial_pm,
       f"spatial-node-config 被禁={spatial_off}，选了 nospatial 管理器={nospatial_pm}")
 
+# 11. gamescope ReShade 与 Decky/Armada Control 的开机启用。
+# CAS.fx 里 #include "ReShade.fxh"，少了头文件着色器就编不过；三个 service 的
+# enable 链接缺一个，Turnip 切换器、/run/armada/control.sock 或 PluginLoader
+# 就不会在开机后出现，而 UI 上只表现为菜单里什么都没有。
+SHADERS = os.path.join(OVL, "usr/share/gamescope/reshade/Shaders")
+cas_fx = os.path.join(SHADERS, "CAS.fx")
+reshade_fxh = os.path.join(SHADERS, "ReShade.fxh")
+missing = [os.path.basename(p) for p in (cas_fx, reshade_fxh)
+           if not os.path.isfile(p)]
+if missing:
+    check("gamescope ReShade", False, f"缺少: {', '.join(missing)}")
+else:
+    body = open(cas_fx, encoding="utf-8").read()
+    ok = '#include "ReShade.fxh"' in body and "tex2Doffset(" not in body
+    check("gamescope ReShade", ok,
+          "CAS.fx 含 ReShade.fxh 且已改用 tex2D()" if ok
+          else "CAS.fx 缺少 ReShade.fxh include，或还残留 tex2Doffset()")
+
+WANTS = os.path.join(OVL, "usr/lib/systemd/system/multi-user.target.wants")
+WANT_LINKS = {
+    "armada-decky-sync.service": "../armada-decky-sync.service",
+    "armada-control.service": "../armada-control.service",
+    "plugin_loader.service": "/etc/systemd/system/plugin_loader.service",
+}
+badlinks = []
+for name, target in WANT_LINKS.items():
+    path = os.path.join(WANTS, name)
+    if not os.path.islink(path):
+        badlinks.append(f"{name} 不是链接")
+    elif os.readlink(path) != target:
+        badlinks.append(f"{name} -> {os.readlink(path)}（期望 {target}）")
+check("Decky/Armada Control 开机启用", not badlinks,
+      "三个 enable 链接都在" if not badlinks else "; ".join(badlinks))
+
 print()
 if fails:
     print(f"{fails} 条断言失败")
